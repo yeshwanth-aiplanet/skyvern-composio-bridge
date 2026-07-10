@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+composio
+pydantic>=2.6
+pydantic-settings
+jinja2

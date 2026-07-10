@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OTP Bridge · Control</title>
+  <style>
+    :root {
+      --bg: #f6f7f9; --card: #ffffff; --ink: #10151c; --muted: #67707b;
+      --line: #e6e9ee; --brand: #0f9d58; --brand-ink: #0b7a44;
+      --accent: #2563eb; --chip: #eef1f5; --code-bg: #f2f4f7;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#0c0f14; --card:#141922; --ink:#e8edf3; --muted:#8b95a1;
+        --line:#232c38; --chip:#1b2430; --code-bg:#0f141b; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5; -webkit-font-smoothing: antialiased; }
+    .wrap { max-width: 640px; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+    header { display: flex; align-items: center; gap: .8rem; margin-bottom: .35rem; }
+    .logo { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--brand), #34c77b); color: #fff; font-size: 1.2rem; }
+    h1 { font-size: 1.35rem; margin: 0; letter-spacing: -.01em; }
+    .sub { color: var(--muted); font-size: .92rem; margin: 0 0 2rem 52px; }
+
+    .statusbar { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.15rem;
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 1.5rem; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #c2c8d0; }
+    .dot.on { background: var(--brand); box-shadow: 0 0 0 4px rgba(15,157,88,.15); }
+    .dot.off { background: #d0555a; box-shadow: 0 0 0 4px rgba(208,85,90,.12); }
+    .statustext { flex: 1; min-width: 0; }
+    .statustext .label { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+    .statustext .email { font-weight: 600; font-size: 1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 1.25rem 1.35rem; margin-bottom: 1rem; }
+    .step { display: flex; align-items: baseline; gap: .6rem; margin-bottom: .3rem; }
+    .num { width: 22px; height: 22px; border-radius: 7px; background: var(--chip); color: var(--muted);
+      font-size: .78rem; font-weight: 700; display: grid; place-items: center; flex: none; align-self: center; }
+    .step h3 { margin: 0; font-size: .98rem; }
+    .hint { color: var(--muted); font-size: .875rem; margin: .35rem 0 .9rem 30px; }
+
+    .controls { margin-left: 30px; }
+    .btn { font: inherit; font-weight: 600; font-size: .88rem; border: none; border-radius: 9px;
+      padding: .6rem 1.05rem; cursor: pointer; transition: transform .05s, filter .15s; }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary { background: var(--brand); color: #fff; }
+    .btn.primary:hover { filter: brightness(1.05); }
+    .btn.ghost { background: var(--chip); color: var(--ink); }
+    .msg { color: var(--muted); font-size: .82rem; margin-top: .55rem; min-height: 1em; }
+
+    .endpoint { display: flex; gap: .5rem; align-items: stretch; }
+    .endpoint input { flex: 1; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .85rem;
+      padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 9px; background: var(--code-bg); color: var(--ink); }
+
+    .result { margin-top: .7rem; font-family: ui-monospace, Menlo, monospace; font-size: .9rem;
+      padding: .55rem .75rem; border-radius: 9px; background: var(--code-bg); color: var(--muted); word-break: break-all; }
+    .result.hit { color: var(--brand-ink); border: 1px solid rgba(15,157,88,.3); }
+    .footlink { display:block; text-align:center; margin-top: 1.5rem; color: var(--muted); font-size:.82rem; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo">🔑</div>
+      <h1>OTP Bridge</h1>
+    </header>
+    <p class="sub">Serves emailed 2FA codes and sign-in links to Skyvern, read live from a connected inbox via Composio.</p>
+
+    <div class="statusbar">
+      <span id="dot" class="dot"></span>
+      <div class="statustext">
+        <div class="label">Reading from</div>
+        <div id="email" class="email">checking…</div>
+      </div>
+      <button class="btn ghost" onclick="connectGmail()">Change inbox</button>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">1</span><h3>Attach an inbox</h3></div>
+      <p class="hint">Connect the Gmail (or a group-member inbox) where your login codes land. Changing it replaces the current connection.</p>
+      <div class="controls">
+        <button class="btn primary" onclick="connectGmail()">Connect Gmail</button>
+        <div id="connectMsg" class="msg"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">2</span><h3>Point Skyvern here</h3></div>
+      <p class="hint">In the Skyvern workflow, set <b>2FA Verification URL</b> to this, with Email 2FA and the inbox address as the identifier.</p>
+      <div class="controls endpoint">
+        <input id="endpoint" value="http://host.docker.internal:8099/otp" readonly>
+        <button class="btn ghost" id="copyBtn" onclick="copyEndpoint()">Copy</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">3</span><h3>Test the read</h3></div>
+      <p class="hint">Fetches the newest login code or link in the connected inbox (last 5 minutes) — exactly what Skyvern receives.</p>
+      <div class="controls">
+        <button class="btn primary" onclick="testCode()">Read latest code / link</button>
+        <div id="result" class="result">—</div>
+      </div>
+    </div>
+
+    <a class="footlink" href="/review">← back to invoice pool</a>
+  </div>
+
+  <script>
+    async function refresh() {
+      const dot = document.getElementById('dot'), email = document.getElementById('email');
+      try {
+        const d = await (await fetch('/gmail/status')).json();
+        if (d.connected) {
+          dot.className = 'dot on';
+          email.textContent = d.email || '(connected inbox)';
+        } else {
+          dot.className = 'dot off'; email.textContent = 'Not connected';
+        }
+      } catch (e) { dot.className = 'dot off'; email.textContent = 'error'; }
+    }
+    refresh();
+    async function connectGmail() {
+      const msg = document.getElementById('connectMsg');
+      if (!confirm('This replaces the current inbox with a new one. Continue?')) return;
+      msg.textContent = 'Opening Google authorization…';
+      const d = await (await fetch('/gmail/connect', {method:'POST'})).json();
+      if (d.redirect_url) { window.open(d.redirect_url, '_blank'); msg.textContent = 'Authorize in the new tab — this updates shortly.'; setTimeout(refresh, 9000); }
+      else { msg.textContent = 'Error: ' + (d.detail || JSON.stringify(d)); }
+    }
+    function copyEndpoint() {
+      navigator.clipboard.writeText(document.getElementById('endpoint').value);
+      const b = document.getElementById('copyBtn'); b.textContent = 'Copied ✓';
+      setTimeout(() => b.textContent = 'Copy', 1400);
+    }
+    async function testCode() {
+      const r = document.getElementById('result'); r.className = 'result'; r.textContent = 'Reading…';
+      try {
+        const d = await (await fetch('/otp', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({totp_identifier:'test'})})).json();
+        if (d.verification_code) { r.className = 'result hit'; r.textContent = '→ ' + d.verification_code; }
+        else { r.textContent = 'No code or link in the last 5 minutes.'; }
+      } catch (e) { r.textContent = 'Request failed.'; }
+    }
+  </script>
+</body>
+</html>
